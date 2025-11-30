@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Habits</title>
+  <!-- Keep layout fixed, disable zoom on iPhone -->
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden; /* no page scroll */
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    }
+
+    body {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      flex: 0 0 auto;
+      text-align: center;
+      padding: 0.4rem 1rem;
+      font-size: 0.9rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      border-bottom: 1px solid #111;
+      background: #000;
+    }
+
+    main {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    /* White cross */
+    main::before,
+    main::after {
+      content: "";
+      position: absolute;
+      background: #fff;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    main::before {
+      /* vertical */
+      width: 1px;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-0.5px);
+    }
+
+    main::after {
+      /* horizontal */
+      height: 1px;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-0.5px);
+    }
+
+    .quad {
+      position: relative;
+      padding: 0.4rem;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      font-size: 0.85rem;
+      min-height: 0;
+      z-index: 1; /* under cross lines */
+    }
+
+    .quad-title {
+      font-size: 0.8rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      margin-bottom: 0.3rem;
+      opacity: 0.8;
+    }
+
+    /* ---- Habit forms & lists ---- */
+    .habit-form {
+      display: flex;
+      gap: 0.25rem;
+      margin-bottom: 0.3rem;
+      flex: 0 0 auto;
+      align-items: center;
+    }
+
+    .habit-form input[type="text"] {
+      flex: 1 1 auto;
+      padding: 0.3rem 0.4rem;
+      border-radius: 4px;
+      border: 1px solid #333;
+      background: #050505;
+      color: #fff;
+      font-size: 0.8rem;
+      min-width: 0;
+    }
+
+    .habit-form input[type="text"]::placeholder {
+      color: #666;
+    }
+
+    .habit-color-input {
+      flex: 0 0 auto;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 4px;
+      border: 1px solid #333;
+      background: transparent;
+    }
+
+    .habit-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-radius: 4px;
+      border: 1px solid #333;
+      background: #050505;
+      flex: 1 1 auto;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .habit-item {
+      padding: 0.35rem 0.5rem;
+      border-bottom: 1px solid #111;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .habit-item:last-child {
+      border-bottom: none;
+    }
+
+    .habit-left {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .habit-color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .habit-item span.name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.8rem;
+    }
+
+    .habit-item span.tag {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      opacity: 0.7;
+      flex-shrink: 0;
+      margin-left: 0.25rem;
+    }
+
+    #good-list .habit-item span.tag {
+      color: #4ade80;
+    }
+    #bad-list .habit-item span.tag {
+      color: #f97316;
+    }
+
+    .habit-item:hover {
+      background: #111;
+    }
+
+    .habit-item.active {
+      background: #1f2933;
+    }
+
+    .empty-hint {
+      padding: 0.5rem 0.7rem;
+      font-size: 0.78rem;
+      color: #777;
+    }
+
+    /* ---- Calendar ---- */
+    .calendar-header {
+      flex: 0 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.3rem;
+      font-size: 0.8rem;
+      gap: 0.3rem;
+      flex-wrap: wrap;
+    }
+
+    .header-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      max-width: 60%;
+      min-width: 0;
+    }
+
+    .selected-habit {
+      font-size: 0.75rem;
+      color: #aaa;
+    }
+
+    .selected-habit span {
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .habit-stats {
+      font-size: 0.7rem;
+      color: #9ca3af;
+      white-space: nowrap;
+    }
+
+    .month-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.2rem;
+      flex-shrink: 0;
+    }
+
+    .month-controls button {
+      background: #050505;
+      border-radius: 4px;
+      border: 1px solid #333;
+      color: #fff;
+      font-size: 0.7rem;
+      padding: 0.15rem 0.35rem;
+      cursor: pointer;
+    }
+
+    .month-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      opacity: 0.8;
+      white-space: nowrap;
+    }
+
+    .calendar-body {
+      flex: 1 1 auto;
+      border-radius: 4px;
+      border: 1px solid #333;
+      padding: 0.2rem;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-auto-rows: 1fr; /* stretch to fit quadrant */
+      gap: 0.08rem;
+      background: #050505;
+      min-height: 0;
+    }
+
+    .day-header {
+      text-align: center;
+      font-size: 0.7rem;
+      opacity: 0.7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .day-cell {
+      position: relative;
+      border-radius: 4px;
+      border: 1px solid #222;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 3px;
+      background: #050505;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .day-cell.empty {
+      border: none;
+      cursor: default;
+      background: transparent;
+    }
+
+    .day-number {
+      font-size: 0.85rem;
+      color: #fff;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .status-green {
+      background: #064e3b;
+      border-color: #22c55e;
+    }
+
+    .status-red {
+      background: #7f1d1d;
+      border-color: #ef4444;
+    }
+
+    /* yellow gap days */
+    .status-yellow {
+      background: #854d0e;
+      border-color: #facc15;
+    }
+
+    .note-corner {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      border: none;
+      padding: 2px 4px;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.7);
+      color: #bbb;
+      font-size: 0.7rem;
+      line-height: 1;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .note-corner.has-note {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* ---- Note modal ---- */
+    .note-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .note-modal.hidden {
+      display: none;
+    }
+
+    .note-modal-content {
+      width: min(420px, calc(100% - 2rem));
+      background: #050505;
+      border-radius: 6px;
+      border: 1px solid #444;
+      padding: 0.8rem;
+    }
+
+    .note-modal-title {
+      font-size: 0.85rem;
+      margin-bottom: 0.4rem;
+    }
+
+    #note-textarea {
+      width: 100%;
+      min-height: 150px;
+      resize: vertical;
+      padding: 0.4rem;
+      border-radius: 4px;
+      border: 1px solid #444;
+      background: #111;
+      color: #fff;
+      margin-bottom: 0.5rem;
+      font-size: 0.85rem;
+    }
+
+    .note-modal-actions {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .note-modal-actions button {
+      flex: 1 1 auto;
+      padding: 0.35rem 0.5rem;
+      font-size: 0.8rem;
+      border-radius: 4px;
+      border: 1px solid #444;
+      cursor: pointer;
+      background: #111;
+      color: #fff;
+    }
+
+    #note-save {
+      background: #22c55e;
+      color: #000;
+      border-color: #16a34a;
+    }
+
+    #note-clear-day {
+      background: #ef4444;
+      color: #000;
+      border-color: #b91c1c;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>HABITS</header>
+
+    <main>
+      <!-- TOP LEFT: GOOD HABITS -->
+      <section class="quad" id="good-list">
+        <div class="quad-title">GOOD</div>
+        <form class="habit-form" id="good-habit-form">
+          <input
+            id="good-habit-input"
+            type="text"
+            placeholder="Add a good habit..."
+            autocomplete="off"
+          />
+          <input
+            id="good-habit-color"
+            class="habit-color-input"
+            type="color"
+            value="#4ade80"
+          />
+        </form>
+        <ul class="habit-list" id="good-habit-list">
+          <li class="empty-hint">Add a habit, then tap it to select.</li>
+        </ul>
+      </section>
+
+      <!-- TOP RIGHT: GOOD CALENDAR -->
+      <section class="quad" id="good-cal">
+        <div class="quad-title">CALENDAR</div>
+        <div class="calendar-header">
+          <div class="header-info">
+            <div class="selected-habit">
+              Habit: <span id="good-current-habit">None</span>
+            </div>
+            <div class="habit-stats" id="good-stats"></div>
+          </div>
+          <div class="month-controls">
+            <button type="button" id="good-prev-month">&lt;</button>
+            <div class="month-label" id="good-month-label"></div>
+            <button type="button" id="good-next-month">&gt;</button>
+          </div>
+        </div>
+        <div class="calendar-body" id="good-calendar"></div>
+      </section>
+
+      <!-- BOTTOM LEFT: BAD HABITS -->
+      <section class="quad" id="bad-list">
+        <div class="quad-title">BAD</div>
+        <form class="habit-form" id="bad-habit-form">
+          <input
+            id="bad-habit-input"
+            type="text"
+            placeholder="Add a bad habit..."
+            autocomplete="off"
+          />
+          <input
+            id="bad-habit-color"
+            class="habit-color-input"
+            type="color"
+            value="#f97316"
+          />
+        </form>
+        <ul class="habit-list" id="bad-habit-list">
+          <li class="empty-hint">Add a habit, then tap it to select.</li>
+        </ul>
+      </section>
+
+      <!-- BOTTOM RIGHT: BAD CALENDAR -->
+      <section class="quad" id="bad-cal">
+        <div class="quad-title">CALENDAR</div>
+        <div class="calendar-header">
+          <div class="header-info">
+            <div class="selected-habit">
+              Habit: <span id="bad-current-habit">None</span>
+            </div>
+            <div class="habit-stats" id="bad-stats"></div>
+          </div>
+          <div class="month-controls">
+            <button type="button" id="bad-prev-month">&lt;</button>
+            <div class="month-label" id="bad-month-label"></div>
+            <button type="button" id="bad-next-month">&gt;</button>
+          </div>
+        </div>
+        <div class="calendar-body" id="bad-calendar"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Note modal -->
+  <div class="note-modal hidden" id="note-modal">
+    <div class="note-modal-content">
+      <div class="note-modal-title" id="note-modal-title"></div>
+      <textarea
+        id="note-textarea"
+        placeholder="Write your note here..."
+      ></textarea>
+      <div class="note-modal-actions">
+        <button type="button" id="note-cancel">Cancel</button>
+        <button type="button" id="note-clear-day">Clear day</button>
+        <button type="button" id="note-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "habits_app_state_v6";
+
+    const now = new Date();
+
+    const state = {
+      good: { habits: [], entries: {} },
+      bad: { habits: [], entries: {} },
+      selected: { good: null, bad: null },
+      calendar: {
+        good: { year: now.getFullYear(), month: now.getMonth() },
+        bad: { year: now.getFullYear(), month: now.getMonth() }
+      }
+    };
+
+    const monthNames = [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ];
+
+    const randomColors = [
+      "#f97316",
+      "#22c55e",
+      "#3b82f6",
+      "#e11d48",
+      "#a855f7",
+      "#14b8a6",
+      "#facc15",
+      "#ec4899",
+      "#2dd4bf"
+    ];
+
+    function getRandomColor() {
+      const i = Math.floor(Math.random() * randomColors.length);
+      return randomColors[i];
+    }
+
+    function formatDateKey(year, month, day) {
+      const m = String(month + 1).padStart(2, "0");
+      const d = String(day).padStart(2, "0");
+      return `${year}-${m}-${d}`;
+    }
+
+    function getSelectedHabitId(type) {
+      return state.selected[type];
+    }
+
+    function getHabitById(type, id) {
+      return state[type].habits.find((h) => h.id === id) || null;
+    }
+
+    // ----- Local storage -----
+    function saveState() {
+      try {
+        const data = {
+          good: state.good,
+          bad: state.bad,
+          selected: state.selected,
+          calendar: state.calendar
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        console.error("Could not save state", e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== "object") return;
+        if (data.good) state.good = data.good;
+        if (data.bad) state.bad = data.bad;
+        if (data.selected) state.selected = data.selected;
+        if (data.calendar) {
+          if (data.calendar.good && data.calendar.bad) {
+            state.calendar = data.calendar;
+          } else if (
+            typeof data.calendar.year === "number" &&
+            typeof data.calendar.month === "number"
+          ) {
+            state.calendar = {
+              good: {
+                year: data.calendar.year,
+                month: data.calendar.month
+              },
+              bad: {
+                year: data.calendar.year,
+                month: data.calendar.month
+              }
+            };
+          }
+        }
+      } catch (e) {
+        console.error("Could not load state", e);
+      }
+    }
+
+    // ----- Month labels -----
+    function updateMonthLabelFor(type) {
+      const cal = state.calendar[type];
+      const id = type === "good" ? "good-month-label" : "bad-month-label";
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = `${monthNames[cal.month]} ${cal.year}`;
+    }
+
+    function updateAllMonthLabels() {
+      updateMonthLabelFor("good");
+      updateMonthLabelFor("bad");
+    }
+
+    // ----- Habits -----
+    function attachHabitItemInteractions(li, type, habitId, habitName) {
+      let pressTimer = null;
+
+      const start = (e) => {
+        if (e.type === "mousedown" && e.button !== 0) return;
+        pressTimer = setTimeout(() => {
+          li.dataset.longPress = "1";
+          const msg = `Delete this ${type} habit?\n"${habitName}"`;
+          const confirmed = window.confirm(msg);
+          if (confirmed) {
+            deleteHabit(type, habitId);
+          }
+        }, 650);
+      };
+
+      const end = () => {
+        if (pressTimer !== null) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+
+      const cancel = end;
+
+      li.addEventListener("mousedown", start, false);
+      li.addEventListener("mouseup", end, false);
+      li.addEventListener("mouseleave", cancel, false);
+      li.addEventListener("touchstart", start, { passive: true });
+      li.addEventListener("touchend", end, false);
+      li.addEventListener("touchcancel", cancel, false);
+    }
+
+    function deleteHabit(type, habitId) {
+      state[type].habits = state[type].habits.filter(
+        (h) => h.id !== habitId
+      );
+      if (state[type].entries[habitId]) {
+        delete state[type].entries[habitId];
+      }
+      if (state.selected[type] === habitId) {
+        const first = state[type].habits[0];
+        state.selected[type] = first ? first.id : null;
+      }
+      renderHabits(type);
+      renderCalendar("good");
+      renderCalendar("bad");
+      saveState();
+    }
+
+    function renderHabits(type) {
+      const listEl = document.getElementById(
+        type === "good" ? "good-habit-list" : "bad-habit-list"
+      );
+      listEl.innerHTML = "";
+
+      const habits = state[type].habits || [];
+      if (!habits.length) {
+        const li = document.createElement("li");
+        li.className = "empty-hint";
+        li.textContent = "Add a habit, then tap it to select.";
+        listEl.appendChild(li);
+        return;
+      }
+
+      habits.forEach((habit) => {
+        const li = document.createElement("li");
+        li.className = "habit-item";
+        if (state.selected[type] === habit.id) {
+          li.classList.add("active");
+        }
+
+        const left = document.createElement("div");
+        left.className = "habit-left";
+
+        const dot = document.createElement("span");
+        dot.className = "habit-color-dot";
+        const color =
+          habit.color || (type === "good" ? "#4ade80" : "#f97316");
+        dot.style.backgroundColor = color;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "name";
+        nameSpan.textContent = habit.name;
+
+        const tagSpan = document.createElement("span");
+        tagSpan.className = "tag";
+        tagSpan.textContent = type === "good" ? "GOOD" : "BAD";
+
+        left.appendChild(dot);
+        left.appendChild(nameSpan);
+        li.appendChild(left);
+        li.appendChild(tagSpan);
+
+        li.addEventListener("click", () => {
+          if (li.dataset.longPress === "1") {
+            li.dataset.longPress = "0";
+            return;
+          }
+          state.selected[type] = habit.id;
+          renderHabits(type);
+          renderCalendar("good");
+          renderCalendar("bad");
+          saveState();
+        });
+
+        attachHabitItemInteractions(li, type, habit.id, habit.name);
+        listEl.appendChild(li);
+      });
+    }
+
+    function addHabit(type, name, color) {
+      const id =
+        Date.now().toString(36) +
+        Math.random().toString(36).slice(2, 7);
+      const habit = { id, name, color };
+      if (!state[type].habits) state[type].habits = [];
+      state[type].habits.push(habit);
+      if (!state.selected[type]) {
+        state.selected[type] = id;
+      }
+      renderHabits(type);
+      renderCalendar("good");
+      renderCalendar("bad");
+      saveState();
+    }
+
+    // ----- Note modal -----
+    function openNoteModal(type, dateKey) {
+      const habitId = getSelectedHabitId(type);
+      if (!habitId) {
+        alert(`Select a ${type} habit first.`);
+        return;
+      }
+      const habit = getHabitById(type, habitId);
+      const entriesForHabit = state[type].entries[habitId] || {};
+      const entry = entriesForHabit[dateKey];
+
+      const modal = document.getElementById("note-modal");
+      modal.classList.remove("hidden");
+      modal.dataset.type = type;
+      modal.dataset.dateKey = dateKey;
+      modal.dataset.habitId = habitId;
+
+      document.getElementById(
+        "note-modal-title"
+      ).textContent = `${habit.name} – ${dateKey}`;
+
+      const textarea = document.getElementById("note-textarea");
+      textarea.value = entry && entry.note ? entry.note : "";
+      textarea.focus();
+    }
+
+    function closeNoteModal() {
+      const modal = document.getElementById("note-modal");
+      modal.classList.add("hidden");
+      modal.dataset.type = "";
+      modal.dataset.dateKey = "";
+      modal.dataset.habitId = "";
+    }
+
+    function setupNoteModalHandlers() {
+      document
+        .getElementById("note-cancel")
+        .addEventListener("click", () => {
+          closeNoteModal();
+        });
+
+      document
+        .getElementById("note-save")
+        .addEventListener("click", () => {
+          const modal = document.getElementById("note-modal");
+          const type = modal.dataset.type;
+          const dateKey = modal.dataset.dateKey;
+          const habitId = modal.dataset.habitId;
+          const note = document
+            .getElementById("note-textarea")
+            .value.trim();
+
+          if (!type || !dateKey || !habitId) {
+            closeNoteModal();
+            return;
+          }
+
+          if (!state[type].entries[habitId]) {
+            state[type].entries[habitId] = {};
+          }
+
+          const existing =
+            state[type].entries[habitId][dateKey] || {
+              status: null,
+              note: ""
+            };
+          existing.note = note;
+          state[type].entries[habitId][dateKey] = existing;
+
+          closeNoteModal();
+          renderCalendar("good");
+          renderCalendar("bad");
+          saveState();
+        });
+
+      document
+        .getElementById("note-clear-day")
+        .addEventListener("click", () => {
+          const modal = document.getElementById("note-modal");
+          const type = modal.dataset.type;
+          const dateKey = modal.dataset.dateKey;
+          const habitId = modal.dataset.habitId;
+
+          if (type && habitId && state[type].entries[habitId]) {
+            delete state[type].entries[habitId][dateKey];
+          }
+
+          closeNoteModal();
+          renderCalendar("good");
+          renderCalendar("bad");
+          saveState();
+        });
+
+      document
+        .getElementById("note-modal")
+        .addEventListener("click", (e) => {
+          if (e.target.id === "note-modal") {
+            closeNoteModal();
+          }
+        });
+    }
+
+    // ----- Tap / long-press on day -----
+    // Tap: green -> red -> no status (colorless or yellow if gap)
+    // Long press: open notes
+    function cycleDayStatus(type, dateKey) {
+      const habitId = getSelectedHabitId(type);
+      if (!habitId) {
+        alert(`Select a ${type} habit first.`);
+        return;
+      }
+      if (!state[type].entries[habitId]) {
+        state[type].entries[habitId] = {};
+      }
+      const entriesForHabit = state[type].entries[habitId];
+      const existing = entriesForHabit[dateKey];
+      const currentStatus = existing ? existing.status : null;
+      let newStatus;
+
+      if (currentStatus === "green") {
+        newStatus = "red";
+      } else if (currentStatus === "red") {
+        newStatus = null; // clear status, keep note if any
+      } else {
+        newStatus = "green";
+      }
+
+      if (newStatus === null) {
+        if (existing && existing.note) {
+          entriesForHabit[dateKey] = { status: null, note: existing.note };
+        } else {
+          delete entriesForHabit[dateKey];
+        }
+      } else {
+        const note = existing ? existing.note : "";
+        entriesForHabit[dateKey] = { status: newStatus, note };
+      }
+
+      renderCalendar("good");
+      renderCalendar("bad");
+      saveState();
+    }
+
+    function attachDayInteraction(cell, type, dateKey) {
+      let pressTimer = null;
+      let longPressTriggered = false;
+
+      const start = (e) => {
+        if (e.type === "mousedown" && e.button !== 0) return;
+        if (!getSelectedHabitId(type)) return;
+        longPressTriggered = false;
+        pressTimer = setTimeout(() => {
+          longPressTriggered = true;
+          openNoteModal(type, dateKey);
+        }, 650);
+      };
+
+      const end = (e) => {
+        if (pressTimer !== null) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+        if (!getSelectedHabitId(type)) return;
+        if (!longPressTriggered) {
+          cycleDayStatus(type, dateKey);
+        }
+      };
+
+      const cancel = () => {
+        if (pressTimer !== null) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+
+      cell.addEventListener("mousedown", start, false);
+      cell.addEventListener("mouseup", end, false);
+      cell.addEventListener("mouseleave", cancel, false);
+      cell.addEventListener("touchstart", start, { passive: true });
+      cell.addEventListener("touchend", end, false);
+      cell.addEventListener("touchcancel", cancel, false);
+    }
+
+    // ----- Stats & streak -----
+    function computeStats(entriesForHabit) {
+      let greenCount = 0;
+      let redCount = 0;
+      for (const entry of Object.values(entriesForHabit)) {
+        if (!entry || !entry.status) continue;
+        if (entry.status === "green") greenCount++;
+        else if (entry.status === "red") redCount++;
+      }
+
+      // streak: consecutive green days ending at latest entry
+      let streak = 0;
+      const keys = Object.keys(entriesForHabit).filter(
+        (k) =>
+          entriesForHabit[k] &&
+          entriesForHabit[k].status
+      );
+      if (keys.length) {
+        keys.sort(); // ascending YYYY-MM-DD
+        const lastKey = keys[keys.length - 1];
+        const lastStatus = entriesForHabit[lastKey].status;
+        if (lastStatus === "green") {
+          let current = new Date(lastKey);
+          while (true) {
+            const key = current.toISOString().slice(0, 10);
+            const e = entriesForHabit[key];
+            if (e && e.status === "green") {
+              streak++;
+              current.setDate(current.getDate() - 1);
+            } else {
+              break;
+            }
+          }
+        } else {
+          streak = 0;
+        }
+      }
+
+      return { greenCount, redCount, streak };
+    }
+
+    // ----- Calendar rendering -----
+    function renderCalendar(type) {
+      const isGood = type === "good";
+      const calendarEl = document.getElementById(
+        isGood ? "good-calendar" : "bad-calendar"
+      );
+      const currentHabitSpan = document.getElementById(
+        isGood ? "good-current-habit" : "bad-current-habit"
+      );
+      const statsEl = document.getElementById(
+        isGood ? "good-stats" : "bad-stats"
+      );
+
+      calendarEl.innerHTML = "";
+      if (statsEl) statsEl.textContent = "";
+
+      const habitId = getSelectedHabitId(type);
+      const habit = habitId ? getHabitById(type, habitId) : null;
+
+      if (!habit) {
+        currentHabitSpan.textContent = "None";
+      } else {
+        currentHabitSpan.textContent = habit.name;
+      }
+
+      const cal = state.calendar[type];
+      const year = cal.year;
+      const month = cal.month;
+
+      const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+      daysOfWeek.forEach((d) => {
+        const head = document.createElement("div");
+        head.className = "day-header";
+        head.textContent = d;
+        calendarEl.appendChild(head);
+      });
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement("div");
+        empty.className = "day-cell empty";
+        calendarEl.appendChild(empty);
+      }
+
+      const entriesForHabit =
+        (habit && state[type].entries[habit.id]) || {};
+
+      // stats (green/red only)
+      if (habit && statsEl) {
+        const { greenCount, redCount, streak } =
+          computeStats(entriesForHabit);
+        statsEl.textContent = `Streak: ${streak} · Green: ${greenCount} · Red: ${redCount}`;
+      }
+
+      // compute yellow gap days (between first and last green/red)
+      const yellowDates = new Set();
+      if (habit) {
+        const statusKeys = Object.keys(entriesForHabit).filter(
+          (k) =>
+            entriesForHabit[k] &&
+            entriesForHabit[k].status
+        );
+        if (statusKeys.length >= 2) {
+          statusKeys.sort(); // earliest to latest
+          const firstKey = statusKeys[0];
+          const lastKey = statusKeys[statusKeys.length - 1];
+          const start = new Date(firstKey);
+          const end = new Date(lastKey);
+
+          const current = new Date(start);
+          current.setDate(current.getDate() + 1);
+          while (current < end) {
+            const key = current.toISOString().slice(0, 10);
+            if (!entriesForHabit[key]) {
+              yellowDates.add(key);
+            }
+            current.setDate(current.getDate() + 1);
+          }
+        }
+      }
+
+      // days
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateKey = formatDateKey(year, month, day);
+        const entry = entriesForHabit[dateKey];
+
+        const cell = document.createElement("div");
+        cell.className = "day-cell";
+
+        if (entry && entry.status === "green") {
+          cell.classList.add("status-green");
+        } else if (entry && entry.status === "red") {
+          cell.classList.add("status-red");
+        } else if (yellowDates.has(dateKey)) {
+          cell.classList.add("status-yellow");
+        }
+
+        const num = document.createElement("div");
+        num.className = "day-number";
+        num.textContent = String(day);
+        cell.appendChild(num);
+
+        const noteBtn = document.createElement("button");
+        noteBtn.type = "button";
+        noteBtn.className = "note-corner";
+        noteBtn.textContent =
+          entry && entry.note ? "✎" : "＋";
+        if (entry && entry.note)
+          noteBtn.classList.add("has-note");
+
+        // intercept completely so long-press for notes doesn't select text
+        noteBtn.addEventListener(
+          "touchstart",
+          (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          },
+          false
+        );
+        noteBtn.addEventListener("mousedown", (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+        });
+
+        const openNote = (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          openNoteModal(type, dateKey);
+        };
+
+        //noteBtn.addEventListener("click", openNote, false);
+        // noteBtn.addEventListener("touchend", openNote, false);
+
+        cell.appendChild(noteBtn);
+
+        attachDayInteraction(cell, type, dateKey);
+        calendarEl.appendChild(cell);
+      }
+    }
+
+    // ----- Forms & month controls -----
+    function setupForms() {
+      const goodForm = document.getElementById("good-habit-form");
+      const goodInput = document.getElementById("good-habit-input");
+      const goodColorInput = document.getElementById("good-habit-color");
+      goodColorInput.dataset.touched = "0";
+      goodColorInput.addEventListener("input", () => {
+        goodColorInput.dataset.touched = "1";
+      });
+
+      goodForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = goodInput.value.trim();
+        if (!name) return;
+        let color;
+        if (goodColorInput.dataset.touched === "1") {
+          color = goodColorInput.value;
+        } else {
+          color = getRandomColor();
+        }
+        addHabit("good", name, color);
+        goodInput.value = "";
+        goodColorInput.dataset.touched = "0";
+      });
+
+      const badForm = document.getElementById("bad-habit-form");
+      const badInput = document.getElementById("bad-habit-input");
+      const badColorInput = document.getElementById("bad-habit-color");
+      badColorInput.dataset.touched = "0";
+      badColorInput.addEventListener("input", () => {
+        badColorInput.dataset.touched = "1";
+      });
+
+      badForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = badInput.value.trim();
+        if (!name) return;
+        let color;
+        if (badColorInput.dataset.touched === "1") {
+          color = badColorInput.value;
+        } else {
+          color = getRandomColor();
+        }
+        addHabit("bad", name, color);
+        badInput.value = "";
+        badColorInput.dataset.touched = "0";
+      });
+    }
+
+    function setupMonthControls() {
+      document
+        .getElementById("good-prev-month")
+        .addEventListener("click", () => {
+          const cal = state.calendar.good;
+          if (cal.month === 0) {
+            cal.month = 11;
+            cal.year -= 1;
+          } else {
+            cal.month -= 1;
+          }
+          updateMonthLabelFor("good");
+          renderCalendar("good");
+          saveState();
+        });
+
+      document
+        .getElementById("good-next-month")
+        .addEventListener("click", () => {
+          const cal = state.calendar.good;
+          if (cal.month === 11) {
+            cal.month = 0;
+            cal.year += 1;
+          } else {
+            cal.month += 1;
+          }
+          updateMonthLabelFor("good");
+          renderCalendar("good");
+          saveState();
+        });
+
+      document
+        .getElementById("bad-prev-month")
+        .addEventListener("click", () => {
+          const cal = state.calendar.bad;
+          if (cal.month === 0) {
+            cal.month = 11;
+            cal.year -= 1;
+          } else {
+            cal.month -= 1;
+          }
+          updateMonthLabelFor("bad");
+          renderCalendar("bad");
+          saveState();
+        });
+
+      document
+        .getElementById("bad-next-month")
+        .addEventListener("click", () => {
+          const cal = state.calendar.bad;
+          if (cal.month === 11) {
+            cal.month = 0;
+            cal.year += 1;
+          } else {
+            cal.month += 1;
+          }
+          updateMonthLabelFor("bad");
+          renderCalendar("bad");
+          saveState();
+        });
+    }
+
+    // ----- Init -----
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      setupForms();
+      setupMonthControls();
+      setupNoteModalHandlers();
+      updateAllMonthLabels();
+      renderHabits("good");
+      renderHabits("bad");
+      renderCalendar("good");
+      renderCalendar("bad");
+    });
+  </script>
+</body>
+</html>
